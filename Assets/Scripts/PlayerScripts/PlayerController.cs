@@ -39,31 +39,27 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        // 1. Rotation/Looking
-        float mouseX = _lookInput.x * mouseSensitivity;
-        float mouseY = _lookInput.y * mouseSensitivity;
-        _xRotation -= mouseY;
+        // 1. Rotation (Looking)
+        transform.Rotate(Vector3.up * _lookInput.x * mouseSensitivity);
+        _xRotation -= _lookInput.y * mouseSensitivity;
         _xRotation = Mathf.Clamp(_xRotation, upperLookLimit, lowerLookLimit);
         _cam.transform.localRotation = Quaternion.Euler(_xRotation, 0f, 0f);
-        transform.Rotate(Vector3.up * mouseX);
 
-        // 2. Movement logic
+        // 2. Grounding & Gravity
         if (_controller.isGrounded && _velocity.y < 0) _velocity.y = -2f;
-
-        float currentSpeed = _isCrouching ? crouchSpeed : (_isSprinting ? sprintSpeed : walkSpeed);
-        Vector3 move = transform.right * _moveInput.x + transform.forward * _moveInput.y;
-        _controller.Move(move * currentSpeed * Time.deltaTime);
-
-        // 3. Gravity
         _velocity.y += gravity * Time.deltaTime;
+
+        // 3. Movement
+        float speed = _isCrouching ? crouchSpeed : (_isSprinting ? sprintSpeed : walkSpeed);
+        Vector3 move = transform.right * _moveInput.x + transform.forward * _moveInput.y;
+        _controller.Move(move * speed * Time.deltaTime);
         _controller.Move(_velocity * Time.deltaTime);
 
         // 4. Smooth Crouch
-        float targetHeight = _isCrouching ? crouchHeight : standingHeight;
-        _controller.height = Mathf.Lerp(_controller.height, targetHeight, Time.deltaTime * crouchSmoothTime);
+        float targetH = _isCrouching ? crouchHeight : standingHeight;
+        _controller.height = Mathf.Lerp(_controller.height, targetH, Time.deltaTime * crouchSmoothTime);
     }
 
-    // New Input System Events
     public void OnMove(InputAction.CallbackContext context) => _moveInput = context.ReadValue<Vector2>();
     public void OnLook(InputAction.CallbackContext context) => _lookInput = context.ReadValue<Vector2>();
     public void OnJump(InputAction.CallbackContext context) 

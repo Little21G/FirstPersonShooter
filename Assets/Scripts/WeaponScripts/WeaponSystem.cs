@@ -1,73 +1,199 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System.Collections;
 
 public class WeaponSystem : MonoBehaviour
 {
-    [Header("Combat Settings")]
-    public float damage = 20f;
-    public float range = 100f;
-    public float fireRate = 0.15f;
-    private float _nextTimeToFire = 0f;
+    [Header("Gun Stats")]
+    [SerializeField] private float damage = 25f;
+    [SerializeField] private float fireRate = 0.15f;
+    [SerializeField] private float range = 100f;
 
-    [Header("Effects")]
-    public GameObject impactPrefab; // Drag a small cube or spark prefab here
-    public float swayAmount = 1.5f;
-    public float swaySmoothing = 10f;
+    [Header("Ammo & Reloading")]
+    [SerializeField] private int clipSize = 30;
+    [SerializeField] private int totalExtraAmmo = 90;
+    [SerializeField] private float reloadTime = 2.0f;
+
+    [Header("ADS Settings")]
+    [SerializeField] private Vector3 adsPosition; 
+    [SerializeField] private float adsZoomFOV = 40f;      
+    [SerializeField] private float adsSpeed = 12f;        
+
+    [Header("Crosshair Feedback")]
+    [SerializeField] private DynamicCrosshair crosshair; 
+    [SerializeField] private float crosshairShootKick = 15f;
+    [SerializeField] private float jumpEffectDelay = 0.2f; // Changed to 0.2 seconds
+
+    [Header("VFX & Juice")]
+    [SerializeField] private ParticleSystem muzzleFlash;    
+    [SerializeField] private GameObject impactPrefab;       
+    [SerializeField] private float swayAmount = 1.5f;
+    [SerializeField] private float swaySmoothing = 10f;
+
+    private int _currentAmmo;
+    private int _currentReserve;
+    private bool _isReloading = false;
+    private bool _isAiming = false;
+    
+    private bool _isJumpingDelayed = false;
+    private Coroutine _jumpCoroutine;
+
+    private float _nextTimeToFire = 0f;
+    private float _defaultFOV;
 
     private Camera _cam;
     private Vector2 _lookInput;
+    private Vector3 _initialPos;
+    private CharacterController _controller;
 
-    void Awake() => _cam = GetComponentInParent<Camera>();
+    void Awake()
+    {
+        _cam = GetComponentInParent<Camera>();
+        _controller = GetComponentInParent<CharacterController>();
+        _initialPos = transform.localPosition;
+        if (_cam != null) _defaultFOV = _cam.fieldOfView;
+        
+        _currentAmmo = clipSize;
+        _currentReserve = totalExtraAmmo;
+    }
 
-    void Update() => HandleSway();
+    void Update()
+    {
+        HandleSway();
+        HandleADS();
+        UpdateCrosshairLogic();
+    }
 
+    private void UpdateCrosshairLogic()
+    {
+        if (crosshair == null) return;
+
+        bool isMoving = _controller != null && _controller.velocity.magnitude > 0.1f;
+        bool isSprinting = isMoving && Keyboard.current.leftShiftKey.isPressed;
+        
+        if (_controller != null)
+        {
+            if (!_controller.isGrounded && _jumpCoroutine == null)
+            {
+                // Trigger the physical UI off-center lag instantly
+                crosshair.ApplyJumpLag(); 
+                
+                // Start the 0.2s timer for the bloom expansion
+                _jumpCoroutine = StartCoroutine(DelayedJumpFeedback());
+            }
+            else if (_controller.isGrounded)
+            {
+                _isJumpingDelayed = false;
+                if (_jumpCoroutine != null)
+                {
+                    StopCoroutine(_jumpCoroutine);
+                    _jumpCoroutine = null;
+                }
+            }
+        }
+
+        crosshair.UpdateCrosshair(_isAiming, isSprinting, _isJumpingDelayed);
+    }
+
+    private IEnumerator DelayedJumpFeedback()
+    {
+        yield return new WaitForSeconds(jumpEffectDelay);
+
+        if (_controller != null && !_controller.isGrounded)
+        {
+            _isJumpingDelayed = true;
+        }
+
+        while (true) yield return null; 
+    }
+
+    // --- INPUT ACTIONS ---
     public void OnLook(InputAction.CallbackContext context) => _lookInput = context.ReadValue<Vector2>();
 
     public void OnFire(InputAction.CallbackContext context)
     {
-        // Fires only when button is pressed and cooldown is over
-        if (context.performed && Time.time >= _nextTimeToFire)
+        if (context.performed && Time.time >= _nextTimeToFire && !_isReloading)
         {
-            _nextTimeToFire = Time.time + fireRate;
-            Shoot();
+            if (_currentAmmo > 0)
+            {
+                _nextTimeToFire = Time.time + fireRate;
+                Shoot();
+            }
+            else if (_currentReserve > 0) StartReload();
         }
     }
 
-    void Shoot()
+    public void OnReload(InputAction.CallbackContext context) { if (context.performed) StartReload(); }
+
+    public void OnAim(InputAction.CallbackContext context)
     {
-        RaycastHit hit;
-        // The Raycast acts as the bullet path
-        if (Physics.Raycast(_cam.transform.position, _cam.transform.forward, out hit, range))
+        if (context.performed) _isAiming = true;
+        if (context.canceled) _isAiming = false;
+    }
+
+    // --- CORE LOGIC ---
+    private void Shoot()
+    {
+        _currentAmmo--;
+        if (muzzleFlash != null) muzzleFlash.Play();
+        
+        transform.localPosition -= Vector3.forward * 0.1f;
+        if (crosshair != null) crosshair.FireKick(crosshairShootKick);
+
+        if (Physics.Raycast(_cam.transform.position, _cam.transform.forward, out RaycastHit hit, range))
         {
-            Debug.Log($"Hit: {hit.transform.name}");
-
-            // CHECK FOR HEALTH: We look for the EnemyHealth component on what we hit
             EnemyHealth enemy = hit.transform.GetComponent<EnemyHealth>();
-            if (enemy != null)
-            {
-                enemy.TakeDamage(damage);
-            }
+            if (enemy != null) enemy.TakeDamage(damage);
 
-            // VISUAL FEEDBACK: Spawn a 'hit' effect at the point of impact
             if (impactPrefab != null)
             {
-                GameObject spark = Instantiate(impactPrefab, hit.point, Quaternion.LookRotation(hit.normal));
-                Destroy(spark, 1f); // Cleanup
-            }
-
-            // PHYSICS FEEDBACK: If it has a Rigidbody, push it back
-            if (hit.rigidbody != null)
-            {
-                hit.rigidbody.AddForce(-hit.normal * 10f, ForceMode.Impulse);
+                GameObject impact = Instantiate(impactPrefab, hit.point, Quaternion.LookRotation(hit.normal));
+                impact.transform.parent = hit.transform;
+                Destroy(impact, 1.5f);
             }
         }
     }
 
-    void HandleSway()
+    private void HandleADS()
+    {
+        Vector3 targetPos = _isAiming ? adsPosition : _initialPos;
+        float targetFOV = _isAiming ? adsZoomFOV : _defaultFOV;
+        
+        transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * adsSpeed);
+        if (_cam != null) _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFOV, Time.deltaTime * adsSpeed);
+    }
+
+    private void StartReload()
+    {
+        if (!_isReloading && _currentAmmo < clipSize && _currentReserve > 0)
+            StartCoroutine(ReloadSequence());
+    }
+
+    private IEnumerator ReloadSequence()
+    {
+        _isReloading = true;
+        transform.localRotation = Quaternion.Euler(30, 0, 0); 
+        yield return new WaitForSeconds(reloadTime);
+
+        int ammoNeeded = clipSize - _currentAmmo;
+        int ammoToTransfer = Mathf.Min(ammoNeeded, _currentReserve);
+        _currentAmmo += ammoToTransfer;
+        _currentReserve -= ammoToTransfer;
+        _isReloading = false;
+    }
+
+    private void HandleSway()
     {
         float x = _lookInput.x * swayAmount;
         float y = _lookInput.y * swayAmount;
+        if (_isAiming) { x *= 0.2f; y *= 0.2f; }
+
         Quaternion targetRot = Quaternion.Euler(-y, x, 0);
         transform.localRotation = Quaternion.Slerp(transform.localRotation, targetRot, Time.deltaTime * swaySmoothing);
+        
+        if (!_isReloading && !_isAiming)
+        {
+            transform.localPosition = Vector3.Lerp(transform.localPosition, _initialPos, Time.deltaTime * 5f);
+        }
     }
 }
