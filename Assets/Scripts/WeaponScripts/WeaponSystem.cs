@@ -22,7 +22,7 @@ public class WeaponSystem : MonoBehaviour
     [Header("Crosshair Feedback")]
     [SerializeField] private DynamicCrosshair crosshair; 
     [SerializeField] private float crosshairShootKick = 15f;
-    [SerializeField] private float jumpEffectDelay = 0.2f; // Changed to 0.2 seconds
+    [SerializeField] private float jumpEffectDelay = 0.2f;
 
     [Header("VFX & Juice")]
     [SerializeField] private ParticleSystem muzzleFlash;    
@@ -57,11 +57,26 @@ public class WeaponSystem : MonoBehaviour
         _currentReserve = totalExtraAmmo;
     }
 
+    void Start()
+    {
+        // NEW: Update the UI as soon as the game starts
+        UpdateUI(); 
+    }
+
     void Update()
     {
         HandleSway();
         HandleADS();
         UpdateCrosshairLogic();
+    }
+
+    // NEW: Helper method to safely call the UIManager
+    private void UpdateUI()
+    {
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.UpdateAmmoDisplay(_currentAmmo, _currentReserve);
+        }
     }
 
     private void UpdateCrosshairLogic()
@@ -75,10 +90,7 @@ public class WeaponSystem : MonoBehaviour
         {
             if (!_controller.isGrounded && _jumpCoroutine == null)
             {
-                // Trigger the physical UI off-center lag instantly
                 crosshair.ApplyJumpLag(); 
-                
-                // Start the 0.2s timer for the bloom expansion
                 _jumpCoroutine = StartCoroutine(DelayedJumpFeedback());
             }
             else if (_controller.isGrounded)
@@ -135,6 +147,10 @@ public class WeaponSystem : MonoBehaviour
     private void Shoot()
     {
         _currentAmmo--;
+        
+        // NEW: Update the UI every time a bullet leaves the chamber
+        UpdateUI(); 
+
         if (muzzleFlash != null) muzzleFlash.Play();
         
         transform.localPosition -= Vector3.forward * 0.1f;
@@ -179,6 +195,10 @@ public class WeaponSystem : MonoBehaviour
         int ammoToTransfer = Mathf.Min(ammoNeeded, _currentReserve);
         _currentAmmo += ammoToTransfer;
         _currentReserve -= ammoToTransfer;
+        
+        // NEW: Update the UI after the math is done
+        UpdateUI(); 
+
         _isReloading = false;
     }
 

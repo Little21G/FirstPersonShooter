@@ -269,17 +269,6 @@
                 },
                 {
                     "name": "",
-                    "id": "e27f50da-96cc-490e-aaa9-d61f17e7504f",
-                    "path": "<Keyboard>/f",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Aim",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "562c76a6-a49e-4092-8b04-089ca40a36d5",
                     "path": "<Mouse>/rightButton",
                     "interactions": "",
