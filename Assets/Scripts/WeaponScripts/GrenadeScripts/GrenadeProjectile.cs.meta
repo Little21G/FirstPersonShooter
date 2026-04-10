@@ -1,2 +1,12 @@
 fileFormatVersion: 2
 guid: 33a900ca29e574233b0402bec793be82
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - explosionVFX: {fileID: 7802848163600861742, guid: 958be133a02ec42cebf2b8582dea1815, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

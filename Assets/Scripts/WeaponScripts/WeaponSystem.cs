@@ -59,8 +59,13 @@ public class WeaponSystem : MonoBehaviour
 
     void Start()
     {
-        // NEW: Update the UI as soon as the game starts
         UpdateUI(); 
+    }
+
+    // RESTORED FIX: Forces the UI to update when pulling out the gun!
+    void OnEnable()
+    {
+        UpdateUI();
     }
 
     void Update()
@@ -70,7 +75,6 @@ public class WeaponSystem : MonoBehaviour
         UpdateCrosshairLogic();
     }
 
-    // NEW: Helper method to safely call the UIManager
     private void UpdateUI()
     {
         if (UIManager.Instance != null)
@@ -124,6 +128,9 @@ public class WeaponSystem : MonoBehaviour
 
     public void OnFire(InputAction.CallbackContext context)
     {
+        // RESTORED FIX: The Backpack Lock!
+        if (!gameObject.activeInHierarchy) return;
+
         if (context.performed && Time.time >= _nextTimeToFire && !_isReloading)
         {
             if (_currentAmmo > 0)
@@ -135,10 +142,15 @@ public class WeaponSystem : MonoBehaviour
         }
     }
 
-    public void OnReload(InputAction.CallbackContext context) { if (context.performed) StartReload(); }
+    public void OnReload(InputAction.CallbackContext context) 
+    { 
+        if (!gameObject.activeInHierarchy) return; // RESTORED FIX
+        if (context.performed) StartReload(); 
+    }
 
     public void OnAim(InputAction.CallbackContext context)
     {
+        if (!gameObject.activeInHierarchy) return; // RESTORED FIX
         if (context.performed) _isAiming = true;
         if (context.canceled) _isAiming = false;
     }
@@ -148,7 +160,6 @@ public class WeaponSystem : MonoBehaviour
     {
         _currentAmmo--;
         
-        // NEW: Update the UI every time a bullet leaves the chamber
         UpdateUI(); 
 
         if (muzzleFlash != null) muzzleFlash.Play();
@@ -196,7 +207,6 @@ public class WeaponSystem : MonoBehaviour
         _currentAmmo += ammoToTransfer;
         _currentReserve -= ammoToTransfer;
         
-        // NEW: Update the UI after the math is done
         UpdateUI(); 
 
         _isReloading = false;

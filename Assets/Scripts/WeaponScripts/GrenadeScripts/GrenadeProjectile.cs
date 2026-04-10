@@ -5,7 +5,7 @@ public class GrenadeProjectile : MonoBehaviour
     public float delay = 3f;
     public float explosionRadius = 5f;
     public float damage = 75f;
-    public GameObject explosionVFX; // Optional: Drag a particle system here later
+    public GameObject explosionVFX; // Drag your ExplosionEffect prefab here in the Inspector
 
     void Start()
     {
@@ -15,15 +15,27 @@ public class GrenadeProjectile : MonoBehaviour
 
     void Explode()
     {
-        // 1. Play visuals
-        if (explosionVFX != null) Instantiate(explosionVFX, transform.position, transform.rotation);
+        // 1. Play visuals: Spawns the effect at the grenade's current position
+        if (explosionVFX != null) 
+        {
+            Instantiate(explosionVFX, transform.position, transform.rotation);
+        }
 
-        // 2. Find all enemies within the blast radius using an invisible sphere
+        // 2. Find everything within the blast radius
         Collider[] colliders = Physics.OverlapSphere(transform.position, explosionRadius);
         foreach (Collider nearby in colliders)
         {
-            // If the object has your EnemyHealth script, blow it up!
-            EnemyHealth enemy = nearby.GetComponent<EnemyHealth>();
+            // --- PLAYER DAMAGE (Self-Damage at 25%) ---
+            // GetComponentInParent finds the script even if the blast hits your feet/collider
+            PlayerHealth player = nearby.GetComponentInParent<PlayerHealth>();
+            if (player != null)
+            {
+                // Multiplies the base damage by 0.25 to meet the 25% requirement
+                player.TakeDamage(damage * 0.25f);
+            }
+
+            // --- ENEMY DAMAGE (100%) ---
+            EnemyHealth enemy = nearby.GetComponentInParent<EnemyHealth>();
             if (enemy != null)
             {
                 enemy.TakeDamage(damage);
