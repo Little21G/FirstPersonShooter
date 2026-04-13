@@ -1,48 +1,50 @@
+using Unity.Netcode;
 using UnityEngine;
 
-public class GrenadeProjectile : MonoBehaviour
+public class GrenadeProjectile : NetworkBehaviour
 {
     public float delay = 3f;
-    public float explosionRadius = 5f;
+    public float explosionRadius = 7f;
     public float damage = 75f;
-    public GameObject explosionVFX; // Drag your ExplosionEffect prefab here in the Inspector
+    public float explosionForce = 700f;
+    public GameObject explosionVFX; // Assign your Explosion Prefab here
 
     void Start()
     {
-        // Start the timer to explode the moment it is spawned
-        Invoke(nameof(Explode), delay);
+        // Only the Server should handle the timer logic for the grenade
+        if (IsServer)
+        {
+            Invoke(nameof(Explode), delay);
+        }
     }
 
     void Explode()
     {
-        // 1. Play visuals: Spawns the effect at the grenade's current position
-        if (explosionVFX != null) 
-        {
-            Instantiate(explosionVFX, transform.position, transform.rotation);
-        }
+        // 1. Tell all clients to show the explosion effect
+        SpawnExplosionClientRpc(transform.position);
 
-        // 2. Find everything within the blast radius
+        // 2. Server performs physics and damage calculation
         Collider[] colliders = Physics.OverlapSphere(transform.position, explosionRadius);
         foreach (Collider nearby in colliders)
         {
-            // --- PLAYER DAMAGE (Self-Damage at 25%) ---
-            // GetComponentInParent finds the script even if the blast hits your feet/collider
+            Rigidbody rb = nearby.GetComponent<Rigidbody>();
+            if (rb != null)
+                rb.AddExplosionForce(explosionForce, transform.position, explosionRadius);
+
             PlayerHealth player = nearby.GetComponentInParent<PlayerHealth>();
             if (player != null)
-            {
-                // Multiplies the base damage by 0.25 to meet the 25% requirement
-                player.TakeDamage(damage * 0.25f);
-            }
-
-            // --- ENEMY DAMAGE (100%) ---
-            EnemyHealth enemy = nearby.GetComponentInParent<EnemyHealth>();
-            if (enemy != null)
-            {
-                enemy.TakeDamage(damage);
-            }
+                player.TakeDamageServerRpc(damage * 0.25f); // Use RPC to modify health
         }
 
-        // 3. Destroy the grenade object
-        Destroy(gameObject);
+        // 3. Despawn this grenade from the network
+        GetComponent<NetworkObject>().Despawn();
+    }
+
+    [ClientRpc]
+    void SpawnExplosionClientRpc(Vector3 position)
+    {
+        // This runs on every player's computer
+        if (explosionVFX != null)
+            Instantiate(explosionVFX, position, Quaternion.identity);
     }
 }

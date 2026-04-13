@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 6585359073951532064}
   - component: {fileID: 420311465816146343}
   - component: {fileID: 6552761417521479024}
+  - component: {fileID: -7389066571254967441}
   m_Layer: 0
   m_Name: GrenadePrefab
   m_TagString: Untagged
@@ -156,4 +157,30 @@ MonoBehaviour:
   delay: 3
   explosionRadius: 5
   damage: 75
-  explosionVFX: {fileID: 0}
+  explosionForce: 700
+  explosionVFX: {fileID: 4735431011440299523, guid: de2bae2352ce948e484303a1d88c2fdf, type: 3}
+--- !u!114 &-7389066571254967441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3340879596296898279}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 0
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 1
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0

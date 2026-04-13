@@ -1,44 +1,20 @@
+using Unity.Netcode;
 using UnityEngine;
 
-public class PlayerHealth : MonoBehaviour
+public class PlayerHealth : NetworkBehaviour
 {
-    [Header("Health Settings")]
-    public float maxHealth = 100f;
-    private float _currentHealth;
+    public NetworkVariable<float> currentHealth = new NetworkVariable<float>(100f);
 
-    void Start()
+    // The new, modern way to define a ServerRpc in NGO
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    public void TakeDamageServerRpc(float damageAmount)
     {
-        _currentHealth = maxHealth;
-        UpdateHealthUI();
-    }
+        // Now only the server executes this code
+        currentHealth.Value -= damageAmount;
 
-    public void TakeDamage(float damageAmount)
-    {
-        _currentHealth -= damageAmount;
-        
-        // Prevent health from going below zero
-        _currentHealth = Mathf.Max(_currentHealth, 0); 
-        
-        UpdateHealthUI();
-
-        if (_currentHealth <= 0)
+        if (currentHealth.Value <= 0)
         {
-            Die();
+            // Handle death logic on the server here
         }
-    }
-
-    private void UpdateHealthUI()
-    {
-        if (UIManager.Instance != null)
-        {
-            // This sends BOTH numbers to the UI so it can calculate the percentage!
-            UIManager.Instance.UpdateHealthDisplay(_currentHealth, maxHealth);
-        }
-    }
-
-    private void Die()
-    {
-        Debug.Log("Player blew themselves up!");
-        // Add your game over or respawn logic here later
     }
 }
